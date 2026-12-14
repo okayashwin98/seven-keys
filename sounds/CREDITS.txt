@@ -1,0 +1,14 @@
+Recorded instruments in this folder come from tonejs-instruments by Nicholaus P. Brosowsky
+https://github.com/nbrosowsky/tonejs-instruments
+
+The library's own sources: VSCO 2 Community Edition (piano, organ, violin, french horn,
+trombone, trumpet, flute, harp, xylophone), Karoryfer Samples (electric guitar),
+University of Iowa Electronic Music Studios (acoustic guitar), Freesound (cello: flcellogrl;
+harmonium: donyaquick). Clarinet is listed in the library without a named source.
+
+Licence: Creative Commons Attribution 3.0 (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Changes made here: a subset of notes was chosen, each recording was cut to at most
+6 seconds with a short fade, converted to mono at 96 kbps, and packed into one script
+file per instrument.
