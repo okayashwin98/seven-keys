@@ -1138,6 +1138,29 @@
     return { release(t) { a.release(t); b.release(t); } };
   }
 
+  const STRUM_GAP = 0.03, STRUM_FADE = 0.07, STRUM_LEVEL = 0.17, STRUM_MIN = 0.15, STRUM_MAX_NOTES = 6;
+
+  // Strum voicing: the chord's own notes, then the octave and the fifth on top,
+  // skipping any added note a semitone or less from one already there (no harsh clusters).
+  function strumNotes(chord) {
+    const base = chord.tones.map((t) => t.midi).sort((a, b) => a - b);
+    const root = base[0];
+    const fifth = base.find((m) => [6, 7, 8].includes(m - root));
+    const extras = [root + 12];
+    if (fifth !== undefined) extras.push(fifth + 12);
+    const out = [...base];
+    for (const m of extras) {
+      if (out.length >= STRUM_MAX_NOTES) break;
+      if (out.some((n) => Math.abs(n - m) <= 1)) continue;
+      if (!out.includes(m)) out.push(m);
+    }
+    return out.sort((a, b) => a - b);
+  }
+
+  function ringAtLeast(v, start) {
+    return { release(t) { v.release(Math.max(t, start + STRUM_MIN)); } };
+  }
+
   // A whole chord. With dur it schedules its own release (used by the looper).
   function playChord(chord, sid, mode, t0, dur, dest) {
     const live = dur === undefined;
@@ -1170,8 +1193,18 @@
           voice(note(i), t, 0.24, sid, dest, null, i % 2 ? 0.35 : -0.35).release(t + step * 0.9);
         }
       }
+    } else if (mode === 'Strum') {
+      // Guitar-like strum: the bass lands with the first chord note, then the chord rolls
+      // low to high over about two octaves, each note a little softer than the one below.
+      // Every note rings at least STRUM_MIN after its own start, so a quick tap still strums.
+      const notes = strumNotes(chord);
+      if (bass !== null) voices.push(ringAtLeast(voice(bass, t0, bassLevel, sid, dest, glide), t0));
+      notes.forEach((m, i) => {
+        const t = t0 + i * STRUM_GAP;
+        voices.push(ringAtLeast(pairVoice(m, t, STRUM_LEVEL * Math.pow(1 - STRUM_FADE, i), sid, dest), t));
+      });
     } else {
-      const gap = mode === 'Strum' ? 0.045 : 0;
+      const gap = 0;
       const midis = chord.tones.map((t) => t.midi);
       if (bass !== null) midis.unshift(bass);
       // The bass stays one centred note; chord notes become stereo pairs.
@@ -1988,7 +2021,7 @@
   window.addEventListener('resize', () => pickerClose(false));
 
   const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  const MODE_NOTE = { Hold: 'Chord rings while held', Strum: 'Notes roll low to high', Arp: 'Notes one at a time', Drums: 'Keys play drums' };
+  const MODE_NOTE = { Hold: 'Chord rings while held', Strum: 'Strummed low to high, like a guitar', Arp: 'Notes one at a time', Drums: 'Keys play drums' };
   const TEMPOS = Array.from({ length: 25 }, (_, i) => 60 + i * 5);
   const PICKERS = {
     key: (viaKey) => pickerOpen({
