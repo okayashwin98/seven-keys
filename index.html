@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seven Keys</title>
-<meta name="claude:search" content="Seven Keys is a playable chord instrument in the browser: seven chord keys, eight chord buttons in the style of a chord synth that turn each chord major, minor, diminished or sus and add any mix of sixths, sevenths and ninths, optional secret chords (two type buttons together give augmented, power, add4, minor-sixth and 7♯9 chords), a loop recorder, a 16-step drum machine and ready-made songs that light the keys to play along with. It has generated synth sounds and recorded instruments. The look is a full-screen off-white grid of thin black lines with huge type and electric blue for whatever is playing, like a minimalist hardware synth. Settings offer a dark theme and any accent colour, and every control has a keyboard shortcut.">
+<meta name="claude:search" content="Seven Keys is a playable chord instrument in the browser: seven chord keys, eight chord buttons in the style of a chord synth that turn each chord major, minor, diminished or sus and add any mix of 6, m7 (minor seventh), M7 (major seventh) and 9, optional secret chords (two type buttons together give augmented, power, add4, minor-sixth and 7♯9 chords), a loop recorder, a 16-step drum machine and ready-made songs that light the keys to play along with. It has generated synth sounds and recorded instruments. The look is a full-screen off-white grid of thin black lines with huge type and electric blue for whatever is playing, like a minimalist hardware synth. Settings offer a dark theme and any accent colour, and every control has a keyboard shortcut.">
 <style>
   /* Full-screen hairline grid: every control is a cell; black lines come from 1px gaps over an ink background.
      Blue = live (held, playing, recording, current step). Black fill = selected. */
@@ -110,6 +110,7 @@
   .head .brand { font-weight: 700; color: var(--ink); }
   .head .live { color: var(--blue); }
   .head #helpBtn { color: var(--ink-soft); text-align: center; }
+  .head #statusRight { text-transform: none; } /* keeps m7 and M7 apart */
   .head #helpBtn:hover { color: var(--ink); background: var(--paper-dim); }
 
   /* Display + chord type */
@@ -143,7 +144,8 @@
 
   /* Chord buttons: 4 types over 4 extensions, Clear down the right side. Tap to set, tap again to clear; hold to use only while held. */
   .top > .padcell { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto 1fr 1fr; gap: 1px; background: var(--line); }
-  .padhead { grid-column: 1 / -1; display: flex; align-items: center; padding: 8px 12px; background: var(--paper); }
+  .padhead { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--paper); min-width: 0; }
+  .padsum { margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .padrow { display: contents; }
   #padTypes > .ct { grid-row: 2; }
   #padExts > .ct { grid-row: 3; }
@@ -613,7 +615,7 @@
       <div class="piano" id="piano" aria-hidden="true"></div>
     </div>
     <div class="padcell" id="pad" role="group" aria-label="Chord type">
-      <div class="padhead"><span class="lab">Chord type</span></div>
+      <div class="padhead"><span class="lab">Chord type</span><span class="padsum" id="padSum" aria-live="polite"></span></div>
       <div class="padrow" id="padTypes"></div>
       <div class="padrow" id="padExts"></div>
     </div>
@@ -709,7 +711,8 @@
   const ACC = { '-2': '♭♭', '-1': '♭', '0': '', '1': '♯', '2': '♯♯' };
   // Chord buttons: four types over four extensions, with their keyboard keys.
   const TYPES = [['dim', 'Dim', 'a'], ['min', 'Min', 's'], ['maj', 'Maj', 'd'], ['sus', 'Sus', 'f']];
-  const EXTS = [['six', '6', 'z'], ['b7', '7', 'x'], ['M7', 'maj7', 'c'], ['nine', '9', 'v']];
+  const EXTS = [['six', '6', 'z'], ['b7', 'm7', 'x'], ['M7', 'M7', 'c'], ['nine', '9', 'v']];
+  const EXT_SPOKEN = { six: '6, add the sixth', b7: 'm7, minor seventh', M7: 'M7, major seventh', nine: '9, add the ninth' };
   // Intervals as [letter steps, semitones].
   const I = { m3: [2, 3], M3: [2, 4], P4: [3, 5], d5: [4, 6], P5: [4, 7], A5: [4, 8], m6: [5, 8], M6: [5, 9], d7: [6, 9], m7: [6, 10], M7: [6, 11], M9: [8, 14], A9: [8, 15] };
 
@@ -850,6 +853,8 @@
   const audibleBass = (midi) => (midi >= 24 ? midi : null);
   const OCTAVE_MIN = -2, OCTAVE_MAX = 2;
 
+  // Chord keys show only the triad: added notes (6, 7ths, 9, add4, add♭6, ♯9) appear in the display.
+  const TRIAD = { maj: '', min: 'm', dim: 'dim', sus: 'sus', aug: 'aug', pow: '5', madd4: 'm', smb6: 'm', sb6: '', s7s9: '' };
   function buildChord(deg) {
     const keyPc = state.key;
     const rootLetter = (KEYS[keyPc][0] + deg) % 7;
@@ -862,7 +867,7 @@
       intervals.map(([steps, semis]) => ({ midi: root + semis, name: spell((rootLetter + steps) % 7, (rootPc + semis) % 12) }))
     );
     const bass = base >= 48 ? audibleBass(root - 12) : null;
-    return { root: tones[0].name, suffix, tones, bass };
+    return { root: tones[0].name, suffix, tones, bass, triad: TRIAD[quality(deg)] };
   }
 
   /* ---------- Audio setup ---------- */
@@ -1644,7 +1649,7 @@
   /* ---------- Interface ---------- */
   const $ = (id) => document.getElementById(id);
   const el = {
-    statusLeft: $('statusLeft'), statusRight: $('statusRight'), chord: $('chord'), notes: $('notes'), piano: $('piano'),
+    statusLeft: $('statusLeft'), statusRight: $('statusRight'), padSum: $('padSum'), chord: $('chord'), notes: $('notes'), piano: $('piano'),
     pad: $('pad'), keys: $('keys'),
     play: $('play'), rec: $('rec'), bpm: $('bpm'), bars: $('bars'), click: $('click'), playhead: $('playhead'),
     tracks: $('tracks'), mute: $('mute'), clear: $('clear'),
@@ -1680,7 +1685,7 @@
     const b = document.createElement('button');
     b.className = 'ct';
     b.innerHTML = '<kbd>' + key.toUpperCase() + '</kbd><b>' + label + '</b>';
-    b.setAttribute('aria-label', label + ' (' + key.toUpperCase() + ')');
+    b.setAttribute('aria-label', (EXT_SPOKEN[id] || label) + ' (' + key.toUpperCase() + ')');
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); padDown(id); });
     const up = () => padUp(id);
     b.addEventListener('pointerup', up);
@@ -1806,6 +1811,18 @@
   }
 
 
+  // Long chord names shrink to fit the display instead of being cut off.
+  function fitChord() {
+    const c = el.chord;
+    c.style.fontSize = '';
+    if (c.classList.contains('idle')) return;
+    const room = c.clientWidth, need = c.scrollWidth;
+    if (need <= room + 1) return;
+    const size = parseFloat(getComputedStyle(c).fontSize);
+    c.style.fontSize = Math.max(24, Math.floor(size * (room / need) * 0.97)) + 'px';
+  }
+  addEventListener('resize', () => fitChord());
+
   function render() {
     const keyName = spell(KEYS[state.key][0], state.key);
     const mode = MODES[state.mode];
@@ -1822,11 +1839,14 @@
     const parts = [];
     state.types.forEach((id) => parts.push(TYPES.find((t) => t[0] === id)[1]));
     if (state.six) parts.push('6');
-    if (state.b7) parts.push('7');
-    if (state.M7) parts.push('maj7');
+    if (state.b7) parts.push('m7');
+    if (state.M7) parts.push('M7');
     if (state.nine) parts.push('9');
     el.statusRight.textContent = drums ? '' : parts.join(' · ');
     el.statusRight.className = parts.length ? 'live' : '';
+    const typeNames = state.types.map((id) => TYPES.find((t) => t[0] === id)[1]);
+    const extNames = EXTS.filter(([id]) => state[id]).map(([, label]) => label);
+    el.padSum.textContent = drums ? '' : typeNames.join(' + ') + (extNames.length ? (typeNames.length ? ' + ' : '+ ') + extNames.join(' · ') : '');
 
     const heldChords = [...held.values()].filter((h) => h.chord);
     const guiding = !drums && !heldChords.length && guide.size ? guideChord : null;
@@ -1850,6 +1870,7 @@
       el.chord.textContent = 'Press a key';
       el.notes.replaceChildren();
     }
+    fitChord();
 
     const on = new Set(), ghost = new Set();
     const bassOf = (h) => (h.sid === 'sawbass' ? audibleBass(h.chord.tones[0].midi - 12) : h.chord.bass);
@@ -1867,8 +1888,8 @@
     keyEls.forEach((b, d) => {
       let label;
       if (drums) label = DRUMS[d];
-      else { const c = buildChord(d); label = c.root + c.suffix; }
-      b.lastChild.textContent = label;
+      else { const c = buildChord(d); b.lastChild.textContent = c.root + c.triad; label = c.root + c.suffix; }
+      if (drums) b.lastChild.textContent = label;
       b.classList.toggle('down', held.has(d));
       b.classList.toggle('guide', !drums && guide.has(d) && !held.has(d));
       b.setAttribute('aria-label', (drums ? 'Drum ' : 'Chord ') + (d + 1) + ': ' + label);
@@ -2179,7 +2200,7 @@
 
   /* ---------- Shortcut sheet: the one list of every key ---------- */
   const SHORTCUTS = [
-    ['Play', [['1 – 7', 'Play chord (or drum) 1 to 7'], ['A S D F', 'Chord type: Dim, Min, Maj, Sus'], ['Z X C V', 'Add 6, 7, maj7, 9 (any mix)'], ['Tap · hold', 'A tap keeps it; holding uses it only while held'], ['Two types', 'Secret chords (see Settings): Maj+Sus aug, Dim+Sus 5, Min+Sus m(add4), Maj+Min+7 7♯9, Maj or Min+Dim+6 add♭6'], ['Esc', 'Clear chord type'], [', .', 'Octave down, up']]],
+    ['Play', [['1 – 7', 'Play chord (or drum) 1 to 7'], ['A S D F', 'Chord type: Dim, Min, Maj, Sus'], ['Z X C V', 'Add 6, m7, M7, 9 (any mix)'], ['Tap · hold', 'A tap keeps it; holding uses it only while held'], ['Two types', 'Secret chords (see Settings): Maj+Sus aug, Dim+Sus 5, Min+Sus m(add4), Maj+Min+m7 7♯9, Maj or Min+Dim+6 add♭6'], ['Esc', 'Clear chord type'], [', .', 'Octave down, up']]],
     ['Sound', [['Q', 'Pick key'], ['W', 'Pick sound'], ['E', 'Pick mode'], ['T', 'Pick or type a tempo'], ['[ ]', 'Tempo −5, +5 (with Shift: 1)']]],
     ['Loop', [['Space', 'Play, stop (cancels a count-in)'], ['R', 'Record (counts in one bar, see Settings); again to cancel'], ['L', 'Loop length 1, 2, 4 bars'], ['M', 'Metronome click'], ['⇧ 1 – 6', 'Choose loop track'], ['U', 'Mute track'], ['⇧ ⌫', 'Clear track']]],
     ['Beat', [['K', 'Beat on, off'], ['B', 'Pick pattern'], ['N', 'Pick kit'], ['H', 'Go to the step grid'], ['Arrows', 'Move in the grid'], ['Enter', 'Turn a step on or off'], ['Esc', 'Leave the grid']]],
