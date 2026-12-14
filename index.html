@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seven Keys</title>
-<meta name="claude:search" content="Seven Keys is a playable chord instrument in the browser: seven chord keys, nine chord buttons that turn each chord major, minor, diminished, sus or augmented and add sixths, sevenths and ninths, a loop recorder, a 16-step drum machine and ready-made songs that light the keys to play along with. It has generated synth sounds and recorded instruments. The look is a full-screen off-white grid of thin black lines with huge type and electric blue for whatever is playing, like a minimalist hardware synth. Settings offer a dark theme and any accent colour, and every control has a keyboard shortcut.">
+<meta name="claude:search" content="Seven Keys is a playable chord instrument in the browser: seven chord keys, eight chord buttons in the style of a chord synth that turn each chord major, minor, diminished or sus and add any mix of sixths, sevenths and ninths, optional secret chords (two type buttons together give augmented, power, add4, minor-sixth and 7♯9 chords), a loop recorder, a 16-step drum machine and ready-made songs that light the keys to play along with. It has generated synth sounds and recorded instruments. The look is a full-screen off-white grid of thin black lines with huge type and electric blue for whatever is playing, like a minimalist hardware synth. Settings offer a dark theme and any accent colour, and every control has a keyboard shortcut.">
 <style>
   /* Full-screen hairline grid: every control is a cell; black lines come from 1px gaps over an ink background.
      Blue = live (held, playing, recording, current step). Black fill = selected. */
@@ -62,7 +62,7 @@
 
   .app {
     display: grid;
-    grid-template-rows: auto minmax(210px, 1.25fr) auto minmax(130px, 1fr) minmax(220px, 1.35fr) auto;
+    grid-template-rows: auto minmax(190px, 1.25fr) auto minmax(120px, 1fr) auto minmax(210px, 1.35fr) auto;
     gap: 1px;
     height: 100vh;
     min-height: 680px;
@@ -141,10 +141,13 @@
   .piano .ghost.b { background: var(--ghost-b); }
   .piano .on { background: var(--blue) !important; }
 
-  /* Chord buttons: 5 types over 4 extensions + Clear. Tap to set, tap again to clear; hold to use only while held. */
-  .top > .padcell { display: grid; grid-template-rows: auto 1fr 1fr; gap: 1px; background: var(--line); }
-  .padhead { display: flex; align-items: center; padding: 8px 12px; background: var(--paper); }
-  .padrow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+  /* Chord buttons: 4 types over 4 extensions, Clear down the right side. Tap to set, tap again to clear; hold to use only while held. */
+  .top > .padcell { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto 1fr 1fr; gap: 1px; background: var(--line); }
+  .padhead { grid-column: 1 / -1; display: flex; align-items: center; padding: 8px 12px; background: var(--paper); }
+  .padrow { display: contents; }
+  #padTypes > .ct { grid-row: 2; }
+  #padExts > .ct { grid-row: 3; }
+  #padExts > #padClear { grid-column: 5; grid-row: 2 / span 2; }
   .ct { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 8px 8px 10px; background: var(--paper); touch-action: none; min-width: 0; }
   .ct b { margin-top: auto; font-size: clamp(17px, 2vw, 28px); font-weight: 500; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
   .ct:hover { background: var(--paper-dim); }
@@ -152,9 +155,20 @@
   .ct.held { background: var(--blue); color: var(--on-blue); }
   .padcell.off .ct { opacity: .35; }
 
-  /* Function + transport strip */
-  /* Three blocks: what you play (Key Sound Mode) · timing (Octave Tempo Loop length) · transport (Play Rec Click) */
-  .strip { grid-template-columns: 1fr 1.5fr 1fr 1.2fr 1.3fr 1.7fr 1fr 1fr .8fr; }
+  /* Sound strip above the chord keys: Key · Sound · Mode · Octave, sized on the 7 chord keys below (1 · 2 · 2 · 2) */
+  .strip { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .strip > #fnSound, .strip > #fnMode, .strip > .oct { grid-column: span 2; }
+  .strip .step { max-width: 168px; }
+  .strip, .transport { min-height: min-content; }
+  /* Transport bar above the looper: Play · Rec · Click sit over the loop tracks, Tempo and Loop length over the beat grid */
+  .transport { grid-template-columns: repeat(3, minmax(86px, calc((24% - 2px) / 3))) minmax(0, 1fr) minmax(0, 1.25fr); }
+  .transport .cellbtn { height: 54px; padding: 8px 12px 9px; gap: 8px; }
+  .transport #play, .transport #rec, .transport #click { font-size: 20px; }
+  .transport .cellbtn > kbd { top: 8px; }
+  .transport .fn.tempo, .transport .lenwrap { height: 54px; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px; }
+  .transport .fn.tempo > span, .transport .lenwrap > .lab { flex: 1; min-width: 0; }
+  .transport .step { flex: none; width: 150px; }
+  .transport .seg { flex: none; width: min(270px, 62%); }
   .fn, .cellbtn {
     display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
     height: 72px; padding: 9px 12px 10px;
@@ -297,6 +311,10 @@
   /* Short screens: tighter cells. */
   @media (max-height: 760px) and (min-width: 721px) {
     .fn, .cellbtn, .lenwrap { height: 64px; }
+    .app { grid-template-rows: auto minmax(176px, 1.25fr) auto minmax(108px, 1fr) auto minmax(200px, 1.35fr) auto; }
+    .transport .cellbtn, .transport .fn.tempo, .transport .lenwrap { height: 48px; }
+    .transport .cellbtn > kbd { top: 6px; }
+    .transport .cellbtn { padding-bottom: 7px; }
   }
 
   /* Phones: one scrolling column. */
@@ -310,9 +328,17 @@
     .screen { min-height: 200px; }
     .chord { font-size: 84px; }
     .top > .padcell { height: 200px; }
-    .strip { grid-template-columns: repeat(6, 1fr); }
-    .strip > * { grid-column: span 2; }
+    .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .strip > #fnSound, .strip > #fnMode, .strip > .oct { grid-column: auto; }
+    .strip .step { max-width: none; }
     .fn, .cellbtn, .lenwrap { height: 64px; }
+    /* Transport on phones: Play Rec Click on one row, Tempo and Loop length below */
+    .transport { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .transport > * { grid-column: span 2; }
+    .transport > .tempo, .transport > .lenwrap { grid-column: span 3; }
+    .transport .cellbtn { height: 56px; }
+    .transport .fn.tempo, .transport .lenwrap { height: 64px; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 10px; padding: 9px 12px 10px; }
+    .transport .step, .transport .seg { width: auto; }
     .fn b, .val, #play, #rec, #click, .step output { font-size: 18px; }
     .seg button { letter-spacing: 0; }
     /* Phones: loop length buttons show just 1 2 4, the label says bars */
@@ -361,19 +387,13 @@
   :root[data-sk="hardware"] .band > * { background: none; }
   /* The plate gaps cost about 50px of height, so the stretchy rows give a little back to keep everything on one screen */
   @media (min-width: 721px) {
-    :root[data-sk="hardware"] .app { grid-template-rows: auto minmax(180px, 1.25fr) auto minmax(112px, 1fr) minmax(196px, 1.35fr) auto; }
-    :root[data-sk="hardware"] .strip { min-height: min-content; }
+    :root[data-sk="hardware"] .app { grid-template-rows: auto minmax(170px, 1.25fr) auto minmax(104px, 1fr) auto minmax(190px, 1.35fr) auto; }
+    :root[data-sk="hardware"] .strip, :root[data-sk="hardware"] .transport { min-height: min-content; }
   }
   :root[data-sk="hardware"] .head { gap: 6px; }
-  /* Wider gap where one block of the strip ends and the next begins */
+  /* Transport: the three buttons line up over the loop tracks (7px plate gaps instead of 1px lines) */
   @media (min-width: 721px) {
-    :root[data-sk="hardware"] .strip { grid-template-columns: 1fr 1.5fr 1fr 5px 1.2fr minmax(126px, 1.3fr) minmax(170px, 1.7fr) 5px 1fr 1fr .8fr; }
-    :root[data-sk="hardware"] .strip > .oct.blk { grid-column-start: 5; }
-    :root[data-sk="hardware"] .strip > #play.blk { grid-column-start: 9; }
-  }
-  /* Narrower screens: thinner block gaps, and octave, tempo and loop length keep enough room for their buttons */
-  @media (min-width: 721px) and (max-width: 1100px) {
-    :root[data-sk="hardware"] .strip { grid-template-columns: 1fr 1.6fr .95fr 0px minmax(104px, 1.15fr) minmax(126px, 1.3fr) minmax(170px, 1.7fr) 0px .9fr .9fr .7fr; }
+    :root[data-sk="hardware"] .transport { grid-template-columns: repeat(3, minmax(82px, calc((24% - 14px) / 3))) minmax(0, 1fr) minmax(0, 1.25fr); }
   }
 
   /* Caps: matte, rounded, sitting 3px proud of the chassis */
@@ -464,7 +484,7 @@
   @keyframes pendhw { to { box-shadow: var(--lift), 0 0 0 3px transparent; } }
 
   /* Chord-type caps: glossy dark, like function keys */
-  :root[data-sk="hardware"] .top > .padcell { background: none; gap: 7px; }
+  :root[data-sk="hardware"] .top > .padcell { background: none; gap: 7px; padding-bottom: 3px; }
   :root[data-sk="hardware"] .padhead { background: none; padding: 2px 2px 0; }
   :root[data-sk="hardware"] .padrow { background: none; gap: 7px; padding-bottom: 3px; }
   :root[data-sk="hardware"] .ct {
@@ -501,7 +521,7 @@
   /* Recessed plates holding small caps: octave, tempo, loop length */
   :root[data-sk="hardware"] .fn.oct,
   :root[data-sk="hardware"] .fn.tempo,
-  :root[data-sk="hardware"] .strip > .lenwrap {
+  :root[data-sk="hardware"] .lenwrap {
     background: rgba(0,0,0,.045); border-radius: 10px; transform: none; filter: none;
     box-shadow: inset 0 1px 3px rgba(0,0,0,.18), 0 1px 0 rgba(255,255,255,.7);
   }
@@ -572,6 +592,10 @@
       <div class="seg" id="countSeg" role="group" aria-label="Count-in"><button data-ci="off">Off</button><button data-ci="rec">Rec</button><button data-ci="all">Rec + Play</button></div>
     </div>
     <div class="row">
+      <span class="lab">Secret chords · two type buttons together</span>
+      <div class="seg" id="secretSeg" role="group" aria-label="Secret chords"><button data-sc="on">On</button><button data-sc="off">Off</button></div>
+    </div>
+    <div class="row">
       <span class="lab">Accent colour</span>
       <div class="swatches" id="swatches" role="group" aria-label="Accent presets"></div>
       <div class="pick">
@@ -595,11 +619,11 @@
     </div>
   </section>
 
-  <section class="band strip" aria-label="Functions and transport">
+  <section class="band strip" aria-label="Sound">
     <button class="fn" id="fnKey" aria-haspopup="listbox" aria-label="Key (Q)"><span>Key <kbd>Q</kbd></span><b></b></button>
     <button class="fn" id="fnSound" aria-haspopup="listbox" aria-label="Sound (W)"><span>Sound <kbd>W</kbd></span><b></b></button>
     <button class="fn" id="fnMode" aria-haspopup="listbox" aria-label="Play mode (E)"><span>Mode <kbd>E</kbd></span><b></b></button>
-    <div class="fn oct blk" role="group" aria-label="Octave">
+    <div class="fn oct" role="group" aria-label="Octave">
       <span>Octave <kbd>, .</kbd></span>
       <div class="step oct-step">
         <button id="octDown" aria-label="Octave down (comma)">−</button>
@@ -607,6 +631,14 @@
         <button id="octUp" class="plus" aria-label="Octave up (full stop)">+</button>
       </div>
     </div>
+  </section>
+
+  <section class="band keys" id="keys" aria-label="Chord keys"><div class="progress" aria-hidden="true"><i id="playhead"></i></div></section>
+
+  <section class="band transport" aria-label="Transport">
+    <button class="cellbtn" id="play" aria-pressed="false" aria-label="Play or stop (Space)"></button>
+    <button class="cellbtn" id="rec" aria-pressed="false" aria-label="Record (R)"><span class="rec-dot"></span><span>Rec</span><kbd>R</kbd></button>
+    <button class="cellbtn" id="click" aria-pressed="false" aria-label="Metronome click (M)">Click<kbd>M</kbd></button>
     <div class="fn tempo" id="tempoCell" role="group" aria-label="Tempo">
       <span><span><span class="wide">Tempo · </span>BPM</span> <kbd>[ ] T</kbd></span>
       <div class="step">
@@ -619,12 +651,7 @@
       <span class="lab labk"><span><span class="lw">Loop length</span><span class="bu">Loop · bars</span></span> <kbd>L</kbd></span>
       <div class="seg" id="bars" role="group" aria-label="Loop length"></div>
     </div>
-    <button class="cellbtn blk" id="play" aria-pressed="false" aria-label="Play or stop (Space)"></button>
-    <button class="cellbtn" id="rec" aria-pressed="false" aria-label="Record (R)"><span class="rec-dot"></span><span>Rec</span><kbd>R</kbd></button>
-    <button class="cellbtn" id="click" aria-pressed="false" aria-label="Metronome click (M)">Click<kbd>M</kbd></button>
   </section>
-
-  <section class="band keys" id="keys" aria-label="Chord keys"><div class="progress" aria-hidden="true"><i id="playhead"></i></div></section>
 
   
   <section class="band bottom" aria-label="Looper and drum machine">
@@ -681,10 +708,10 @@
   const KEYS = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [3, 1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];
   const ACC = { '-2': '♭♭', '-1': '♭', '0': '', '1': '♯', '2': '♯♯' };
   // Chord buttons: four types over four extensions, with their keyboard keys.
-  const TYPES = [['dim', 'Dim', 'a'], ['min', 'Min', 's'], ['maj', 'Maj', 'd'], ['sus', 'Sus', 'f'], ['aug', 'Aug', 'g']];
+  const TYPES = [['dim', 'Dim', 'a'], ['min', 'Min', 's'], ['maj', 'Maj', 'd'], ['sus', 'Sus', 'f']];
   const EXTS = [['six', '6', 'z'], ['b7', '7', 'x'], ['M7', 'maj7', 'c'], ['nine', '9', 'v']];
   // Intervals as [letter steps, semitones].
-  const I = { m3: [2, 3], M3: [2, 4], P4: [3, 5], d5: [4, 6], P5: [4, 7], A5: [4, 8], M6: [5, 9], d7: [6, 9], m7: [6, 10], M7: [6, 11], M9: [8, 14] };
+  const I = { m3: [2, 3], M3: [2, 4], P4: [3, 5], d5: [4, 6], P5: [4, 7], A5: [4, 8], m6: [5, 8], M6: [5, 9], d7: [6, 9], m7: [6, 10], M7: [6, 11], M9: [8, 14], A9: [8, 15] };
 
   // Recorded instruments, loaded from the sounds folder the first time they are chosen.
   // attack and rel are in seconds; gain evens out loudness between instruments.
@@ -750,7 +777,7 @@
   const parsePattern = (rows) => rows.map((r) => [...r].map((c) => c === 'x'));
 
   const state = {
-    key: 0, octave: 0, sound: SOUNDS.findIndex((s) => s.id === 'fmep'), mode: 0, type: null, six: false, sev: null, nine: false,
+    key: 0, octave: 0, sound: SOUNDS.findIndex((s) => s.id === 'fmep'), mode: 0, types: [], six: false, b7: false, M7: false, nine: false,
     bpm: 100, bars: 2, click: false, recording: false, track: 0,
     tracks: Array.from({ length: 6 }, () => ({ notes: [], muted: false })),
     beatOn: false, kit: 0, pattern: 'Rock', grid: parsePattern(PATTERNS.Rock)
@@ -764,23 +791,58 @@
   }
 
   // Chord shape from the chord buttons. No type chosen = the key's own chord on that degree.
+  // Several type buttons at once make a secret chord when Secret chords is on; otherwise the last one pressed counts.
+  let secretOn = true;
+  function quality(deg) {
+    const ts = state.types;
+    if (!ts.length) return QUALITY[deg];
+    if (secretOn && ts.length > 1) {
+      const has = (t) => ts.includes(t);
+      if (has('maj') && has('min') && state.b7) return 's7s9';
+      if (has('min') && has('dim') && state.six) return 'smb6';
+      if (has('maj') && has('dim') && state.six) return 'sb6';
+      if (has('maj') && has('sus')) return 'aug';
+      if (has('dim') && has('sus')) return 'pow';
+      if (has('min') && has('sus')) return 'madd4';
+    }
+    return ts[ts.length - 1];
+  }
+  const SHAPES = {
+    maj: [I.M3, I.P5], min: [I.m3, I.P5], dim: [I.m3, I.d5], sus: [I.P4, I.P5], aug: [I.M3, I.A5],
+    pow: [I.P5], madd4: [I.m3, I.P4, I.P5], s7s9: [I.M3, I.P5, I.m7, I.A9], smb6: [I.m3, I.P5, I.m6], sb6: [I.M3, I.P5, I.m6]
+  };
+  // Names: [no 7th, with 7, with maj7]; then with 6 only, 9 only, 6 and 9.
+  const CORE = {
+    maj: ['', '7', 'maj7'], min: ['m', 'm7', 'm(maj7)'], dim: ['dim', 'm7♭5', 'dim(maj7)'], sus: ['sus4', '7sus4', 'maj7sus4'],
+    aug: ['aug', '7♯5', 'maj7♯5'], pow: ['5', '7(no3)', 'maj7(no3)'], madd4: ['m(add4)', 'm7(add4)', 'm(maj7)(add4)'],
+    smb6: ['m(add♭6)', 'm7(add♭6)', 'm(maj7)(add♭6)'], sb6: ['(add♭6)', '7(add♭6)', 'maj7(add♭6)']
+  };
+  const SIX = { maj: '6', min: 'm6', dim: 'dim7', sus: '6sus4', aug: 'aug(add6)', pow: '6(no3)', madd4: 'm6(add4)' };
+  const NINE = { maj: 'add9', min: 'm(add9)', dim: 'dim(add9)', sus: 'sus4(add9)', aug: 'aug(add9)', pow: '5(add9)', madd4: 'm(add4,add9)', smb6: 'm(add♭6,add9)', sb6: '(add♭6,add9)' };
+  const SIXNINE = { maj: '6/9', min: 'm6/9', dim: 'dim7(add9)', sus: '6/9sus4', aug: 'aug(6/9)', pow: '6/9(no3)', madd4: 'm6/9(add4)' };
   function formula(deg) {
-    const q = state.type || QUALITY[deg];
-    const six = state.six, sev = state.sev, nine = state.nine;
-    const T = { maj: [I.M3, I.P5], min: [I.m3, I.P5], dim: [I.m3, I.d5], sus: [I.P4, I.P5], aug: [I.M3, I.A5] };
-    const iv = [...T[q]];
-    if (six) iv.push(q === 'dim' && !sev ? I.d7 : I.M6);
-    if (sev) iv.push(sev === 'b7' ? I.m7 : I.M7);
+    const q = quality(deg);
+    const six = state.six && q !== 'smb6' && q !== 'sb6';
+    const b7 = state.b7 && q !== 's7s9', M7 = state.M7, nine = state.nine;
+    const iv = [...SHAPES[q]];
+    if (six) iv.push(q === 'dim' && !b7 && !M7 ? I.d7 : I.M6);
+    if (b7) iv.push(I.m7);
+    if (M7) iv.push(I.M7);
     if (nine) iv.push(I.M9);
     iv.sort((a, b) => a[1] - b[1]);
-    const core = { maj: ['', '7', 'maj7'], min: ['m', 'm7', 'm(maj7)'], dim: ['dim', 'm7♭5', 'dim(maj7)'], sus: ['sus4', '7sus4', 'maj7sus4'], aug: ['aug', '7♯5', 'maj7♯5'] }[q][sev === 'b7' ? 1 : sev === 'M7' ? 2 : 0];
     let name;
-    if (sev) {
-      name = nine && six ? core.replace('7', '13') : nine ? core.replace('7', '9') : six ? core + '(13)' : core;
-    } else if (six && nine) name = { maj: '6/9', min: 'm6/9', dim: 'dim7(add9)', sus: '6/9sus4', aug: 'aug(6/9)' }[q];
-    else if (six) name = { maj: '6', min: 'm6', dim: 'dim7', sus: '6sus4', aug: 'aug(add6)' }[q];
-    else if (nine) name = { maj: 'add9', min: 'm(add9)', dim: 'dim(add9)', sus: 'sus4(add9)', aug: 'aug(add9)' }[q];
-    else name = core;
+    if (q === 's7s9') {
+      const add = [six && 'add13', nine && 'add9', M7 && 'maj7'].filter(Boolean);
+      name = '7♯9' + (add.length ? '(' + add.join(',') + ')' : '');
+    } else {
+      const core = CORE[q][b7 ? 1 : M7 ? 2 : 0];
+      if (b7 || M7) name = nine && six ? core.replace('7', '13') : nine ? core.replace('7', '9') : six ? core + '(13)' : core;
+      else if (six && nine) name = SIXNINE[q];
+      else if (six) name = SIX[q];
+      else if (nine) name = NINE[q];
+      else name = core;
+      if (b7 && M7) name += '(maj7)';
+    }
     return [iv, name];
   }
 
@@ -1517,31 +1579,51 @@
     degs.forEach(press);
   }
 
-  // Chord buttons. A quick tap keeps the change; holding one uses it only while held.
-  const chordState = () => ({ type: state.type, six: state.six, sev: state.sev, nine: state.nine });
-  function setChordState(c) { Object.assign(state, c); retrigger(); render(); }
-  function toggleChordPart(id) {
-    const c = chordState();
-    if (TYPES.some((t) => t[0] === id)) c.type = c.type === id ? null : id;
-    else if (id === 'six') c.six = !c.six;
-    else if (id === 'nine') c.nine = !c.nine;
-    else c.sev = c.sev === id ? null : id;
-    setChordState(c);
+  // Chord buttons. A quick tap latches a button; holding one uses it only while held.
+  // What sounds = the latched buttons, with every held button flipped for as long as it is held.
+  const TYPE_IDS = TYPES.map((t) => t[0]);
+  const isType = (id) => TYPE_IDS.includes(id);
+  const EXT_IDS = ['six', 'b7', 'M7', 'nine'];
+  const noParts = () => ({ types: [], six: false, b7: false, M7: false, nine: false });
+  // Chord settings from older data ({ type, sev }) read as the new shape.
+  const partsFrom = (c = {}) => ({
+    types: c.types ? [...c.types] : c.type ? [c.type] : [],
+    six: !!c.six, b7: !!c.b7 || c.sev === 'b7', M7: !!c.M7 || c.sev === 'M7', nine: !!c.nine
+  });
+  const chordState = () => ({ types: [...state.types], six: state.six, b7: state.b7, M7: state.M7, nine: state.nine });
+  const latched = noParts();
+  const padHolds = new Map(); // id -> { t }, in the order they were pressed
+  function applyParts() {
+    const heldIds = [...padHolds.keys()];
+    let types = latched.types.filter((t) => !heldIds.includes(t));
+    const heldTypes = heldIds.filter((id) => isType(id) && !latched.types.includes(id));
+    if (secretOn) types = types.concat(heldTypes);
+    else if (heldTypes.length) types = [heldTypes[heldTypes.length - 1]];
+    state.types = types;
+    EXT_IDS.forEach((k) => { state[k] = latched[k] !== heldIds.includes(k); });
+    retrigger();
+    render();
   }
-  const padHolds = new Map(); // id -> { prev, t }
+  function latchToggle(id) {
+    if (!isType(id)) { latched[id] = !latched[id]; return; }
+    const on = latched.types.includes(id);
+    if (on) latched.types = latched.types.filter((t) => t !== id);
+    else latched.types = secretOn ? latched.types.concat(id) : [id];
+  }
   function padDown(id) {
     if (padHolds.has(id)) return;
-    padHolds.set(id, { prev: chordState(), t: performance.now() });
-    toggleChordPart(id);
+    padHolds.set(id, { t: performance.now() });
+    applyParts();
   }
   function padUp(id) {
     const h = padHolds.get(id);
     if (!h) return;
     padHolds.delete(id);
-    if (performance.now() - h.t >= 350) setChordState(h.prev);
-    else render();
+    if (performance.now() - h.t < 350) latchToggle(id);
+    applyParts();
   }
-  function clearChordParts() { padHolds.clear(); setChordState({ type: null, six: false, sev: null, nine: false }); }
+  function clearChordParts() { padHolds.clear(); Object.assign(latched, noParts()); applyParts(); }
+  const anyParts = () => state.types.length || EXT_IDS.some((k) => state[k]);
 
   function shiftOctave(step) {
     const next = Math.max(OCTAVE_MIN, Math.min(OCTAVE_MAX, state.octave + step));
@@ -1738,9 +1820,10 @@
     oct.down.disabled = state.octave <= OCTAVE_MIN;
     oct.up.disabled = state.octave >= OCTAVE_MAX;
     const parts = [];
-    if (state.type) parts.push(TYPES.find((t) => t[0] === state.type)[1]);
+    state.types.forEach((id) => parts.push(TYPES.find((t) => t[0] === id)[1]));
     if (state.six) parts.push('6');
-    if (state.sev) parts.push(state.sev === 'b7' ? '7' : 'maj7');
+    if (state.b7) parts.push('7');
+    if (state.M7) parts.push('maj7');
     if (state.nine) parts.push('9');
     el.statusRight.textContent = drums ? '' : parts.join(' · ');
     el.statusRight.className = parts.length ? 'live' : '';
@@ -1795,9 +1878,8 @@
     fn.sound.lastChild.textContent = SOUNDS[state.sound].name;
     fn.mode.lastChild.textContent = mode;
 
-    const partOn = { six: state.six, nine: state.nine, b7: state.sev === 'b7', M7: state.sev === 'M7' };
     for (const id in padEls) {
-      const on = TYPES.some((t) => t[0] === id) ? state.type === id : partOn[id];
+      const on = isType(id) ? state.types.includes(id) : state[id];
       padEls[id].classList.toggle('on', on && !padHolds.has(id));
       padEls[id].classList.toggle('held', padHolds.has(id));
       padEls[id].setAttribute('aria-pressed', on);
@@ -1843,7 +1925,6 @@
 
   /* ---------- Songs: ready-made progressions written into a free loop track ---------- */
   // deg is 0-based (0 = chord key 1); start and len are in beats; c sets the chord buttons for that chord.
-  const NO_PARTS = { type: null, six: false, sev: null, nine: false };
   const SONGS = {
     ballad: {
       name: 'Ballad', sound: 'piano', bpm: 76, pattern: 'Rock', kit: 0,
@@ -1864,7 +1945,7 @@
   for (const sg of Object.values(SONGS)) {
     const keep = { key: state.key, octave: state.octave, ...chordState() };
     Object.assign(state, { key: 0, octave: 0 });
-    sg.chordNames = sg.chords.map((ch) => { Object.assign(state, NO_PARTS, ch.c || {}); const c = buildChord(ch.deg); return c.root + c.suffix; }).join(' ');
+    sg.chordNames = sg.chords.map((ch) => { Object.assign(state, partsFrom(ch.c)); const c = buildChord(ch.deg); return c.root + c.suffix; }).join(' ');
     Object.assign(state, keep);
   }
 
@@ -1885,17 +1966,18 @@
     if (tp.playing) stopTransport();
     releaseAll();
     padHolds.clear();
-    Object.assign(state, NO_PARTS, {
+    Object.assign(latched, noParts());
+    Object.assign(state, noParts(), {
       key: 0, octave: 0, mode: MODES.indexOf('Hold'), bars: 4, beatOn: true, click: false, recording: false,
       bpm: sg.bpm, kit: sg.kit, pattern: sg.pattern, grid: parsePattern(PATTERNS[sg.pattern]),
       sound: SOUNDS.findIndex((x) => x.id === sg.sound)
     });
     // Build each chord with its buttons set, then put the buttons back to clear.
     const notes = sg.chords.map((ch) => {
-      Object.assign(state, NO_PARTS, ch.c || {});
+      Object.assign(state, partsFrom(ch.c));
       return { kind: 'chord', chord: buildChord(ch.deg), sound: sg.sound, mode: 'Hold', start: ch.start, dur: ch.len - 0.1, deg: ch.deg };
     });
-    Object.assign(state, NO_PARTS);
+    Object.assign(state, noParts());
     state.tracks[ti].notes = notes;
     state.tracks[ti].muted = false;
     state.track = ti;
@@ -1926,12 +2008,12 @@
   const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Opened by its shortcut, a list gives focus back to where it was, so Space still plays afterwards.
-  // Opened by clicking or Tab + Enter, focus goes back to the control.
+  // Opened by Tab + Enter, focus goes back to the control; opened by mouse or touch, focus goes nowhere.
   function pickerOpen(o, viaKey) {
     if (pk.open && pk.anchor === o.anchor) { pickerClose(true); return; }
     pickerClose(false);
     const prev = document.activeElement;
-    pk.returnTo = viaKey ? (prev && prev !== document.body ? prev : null) : (o.focusEl || o.anchor);
+    pk.returnTo = viaKey ? (prev && prev !== document.body ? prev : null) : lastInput === 'pointer' ? null : (o.focusEl || o.anchor);
     Object.assign(pk, { items: o.items, current: o.current, anchor: o.anchor, focusEl: o.focusEl || o.anchor, onPick: o.onPick, numeric: o.numeric || null, open: true });
     pk.minWidth = o.minWidth || 260;
     pk.el.dataset.kind = o.kind || '';
@@ -1947,6 +2029,18 @@
     (touchOnly ? pk.list : pk.input).focus({ preventScroll: true });
     scrollHi();
   }
+  // Mouse, touch and pen clicks still press controls but never take the keyboard: focus stays off them,
+  // so Space, Enter and the arrows always do their usual jobs. Tab still moves focus as before.
+  let lastInput = 'key';
+  const keepsFocus = (t) => t.closest && t.closest('input, textarea, select, label, [contenteditable], #picker, .helpbox');
+  document.addEventListener('keydown', () => { lastInput = 'key'; }, true);
+  document.addEventListener('pointerdown', (e) => {
+    lastInput = 'pointer';
+    if (keepsFocus(e.target)) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.blur) a.blur();
+  }, true);
+  document.addEventListener('mousedown', (e) => { if (!keepsFocus(e.target)) e.preventDefault(); }, true);
   function pickerClose(returnFocus) {
     if (!pk.open) return;
     pk.open = false;
@@ -1994,7 +2088,8 @@
     e.style.width = w + 'px';
     e.style.left = Math.max(8, Math.min(r.left - 1, innerWidth - w - 8)) + 'px';
     const below = innerHeight - r.bottom - 8, above = r.top - 8;
-    const useBelow = below >= 240 || below >= above;
+    // Open downward when there is a comfortable amount of room; the bottom transport bar's lists open upward
+    const useBelow = below >= 320 || below >= above;
     e.style.maxHeight = Math.min(innerHeight * 0.7, useBelow ? below : above) + 'px';
     const h = e.offsetHeight;
     e.style.top = (useBelow ? r.bottom - 1 : r.top - h + 1) + 'px';
@@ -2084,7 +2179,7 @@
 
   /* ---------- Shortcut sheet: the one list of every key ---------- */
   const SHORTCUTS = [
-    ['Play', [['1 – 7', 'Play chord (or drum) 1 to 7'], ['A S D F G', 'Chord type: Dim, Min, Maj, Sus, Aug'], ['Z X C V', 'Add 6, 7, maj7, 9'], ['Tap · hold', 'A tap keeps it; holding uses it only while held'], ['Esc', 'Clear chord type'], [', .', 'Octave down, up']]],
+    ['Play', [['1 – 7', 'Play chord (or drum) 1 to 7'], ['A S D F', 'Chord type: Dim, Min, Maj, Sus'], ['Z X C V', 'Add 6, 7, maj7, 9 (any mix)'], ['Tap · hold', 'A tap keeps it; holding uses it only while held'], ['Two types', 'Secret chords (see Settings): Maj+Sus aug, Dim+Sus 5, Min+Sus m(add4), Maj+Min+7 7♯9, Maj or Min+Dim+6 add♭6'], ['Esc', 'Clear chord type'], [', .', 'Octave down, up']]],
     ['Sound', [['Q', 'Pick key'], ['W', 'Pick sound'], ['E', 'Pick mode'], ['T', 'Pick or type a tempo'], ['[ ]', 'Tempo −5, +5 (with Shift: 1)']]],
     ['Loop', [['Space', 'Play, stop (cancels a count-in)'], ['R', 'Record (counts in one bar, see Settings); again to cancel'], ['L', 'Loop length 1, 2, 4 bars'], ['M', 'Metronome click'], ['⇧ 1 – 6', 'Choose loop track'], ['U', 'Mute track'], ['⇧ ⌫', 'Clear track']]],
     ['Beat', [['K', 'Beat on, off'], ['B', 'Pick pattern'], ['N', 'Pick kit'], ['H', 'Go to the step grid'], ['Arrows', 'Move in the grid'], ['Enter', 'Turn a step on or off'], ['Esc', 'Leave the grid']]],
@@ -2096,7 +2191,12 @@
     rows.map(([k, d]) => '<div class="hrow"><kbd>' + escHtml(k) + '</kbd><span>' + escHtml(d) + '</span></div>').join('') + '</div>').join('');
   let helpReturn = null;
   function showHelp(open) {
-    if (open) { helpReturn = document.activeElement; helpEl.hidden = false; $('helpClose').focus(); }
+    if (open) {
+      const byKey = lastInput !== 'pointer';
+      helpReturn = byKey ? document.activeElement : null;
+      helpEl.hidden = false;
+      if (byKey) $('helpClose').focus();
+    }
     else { helpEl.hidden = true; if (helpReturn && helpReturn.focus) helpReturn.focus({ preventScroll: true }); }
   }
   $('helpBtn').addEventListener('click', () => showHelp(true));
@@ -2149,7 +2249,7 @@
     if (k === 'Backspace' && e.shiftKey) { e.preventDefault(); el.clear.click(); return; }
     if (k === 'Escape') {
       if (cancelCountIn()) return;
-      if (state.type || state.six || state.sev || state.nine) clearChordParts();
+      if (anyParts() || latched.types.length || EXT_IDS.some((k) => latched[k])) clearChordParts();
       else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
       return;
     }
@@ -2198,8 +2298,10 @@
     setEl.panel.hidden = !open;
     setEl.btn.classList.toggle('on', open);
     setEl.btn.setAttribute('aria-expanded', open);
-    if (open) (setEl.theme.querySelector('.on') || setEl.theme.firstElementChild).focus();
+    if (open) setByKey = lastInput !== 'pointer';
+    if (open && setByKey) (setEl.theme.querySelector('.on') || setEl.theme.firstElementChild).focus();
   }
+  let setByKey = false;
   const countSeg = $('countSeg');
   function applyCountIn(v) {
     countInMode = v;
@@ -2207,19 +2309,30 @@
     store.set('countin', v);
   }
   countSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyCountIn(b.dataset.ci); });
+  const secretSeg = $('secretSeg');
+  function applySecret(v) {
+    secretOn = v === 'on';
+    [...secretSeg.children].forEach((b) => { b.classList.toggle('on', b.dataset.sc === v); b.setAttribute('aria-pressed', b.dataset.sc === v); });
+    store.set('secret', v);
+    // Turning it off keeps only the last type button that was latched.
+    if (!secretOn && latched.types.length > 1) latched.types = latched.types.slice(-1);
+    applyParts();
+  }
+  secretSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applySecret(b.dataset.sc); });
   setEl.btn.addEventListener('click', () => openSettings(setEl.panel.hidden));
   setEl.theme.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyTheme(b.dataset.t); });
   setEl.sw.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyAccent(b.dataset.c); });
   setEl.pick.addEventListener('input', () => applyAccent(setEl.pick.value));
   setEl.reset.addEventListener('click', () => applyAccent(DEFAULT_ACCENT));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !setEl.panel.hidden) { openSettings(false); setEl.btn.focus(); }
+    if (e.key === 'Escape' && !setEl.panel.hidden) { openSettings(false); if (setByKey) setEl.btn.focus(); }
   });
   document.addEventListener('pointerdown', (e) => {
     if (!setEl.panel.hidden && !setEl.panel.contains(e.target) && e.target !== setEl.btn) openSettings(false);
   });
   applyTheme(['dark', 'hardware'].includes(store.get('theme')) ? store.get('theme') : 'light');
   applyCountIn(['off', 'rec', 'all'].includes(store.get('countin')) ? store.get('countin') : 'rec');
+  applySecret(store.get('secret') === 'off' ? 'off' : 'on');
   applyAccent(/^#[0-9a-f]{6}$/i.test(store.get('accent') || '') ? store.get('accent') : DEFAULT_ACCENT);
 
   render();
