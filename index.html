@@ -85,7 +85,7 @@
   .lab { color: var(--ink-soft); }
 
   /* Header strip */
-  .head { grid-template-columns: 160px minmax(220px, 1fr) 120px minmax(0, 1.7fr) auto auto auto; }
+  .head { grid-template-columns: 160px minmax(220px, 1fr) minmax(0, 1.7fr) auto auto auto; }
   .head #songsBtn { color: var(--ink); text-align: center; }
   .head #songsBtn:hover, .head #songsBtn.open { background: var(--ink); color: var(--paper); }
   .head #setBtn { color: var(--ink); text-align: center; }
@@ -110,7 +110,7 @@
   .head .brand { font-weight: 700; color: var(--ink); }
   .head .live { color: var(--blue); }
   .head #helpBtn { color: var(--ink-soft); text-align: center; }
-  .head #statusRight { text-transform: none; } /* keeps m7 and M7 apart */
+  .head #statusRight { display: none; } /* the chord-type summary line shows this */
   .head #helpBtn:hover { color: var(--ink); background: var(--paper-dim); }
 
   /* Display + chord type */
@@ -578,7 +578,7 @@
   <header class="band head">
     <div class="brand">Seven Keys</div>
     <div id="statusLeft"></div>
-    <div id="statusRight"></div>
+    <div id="statusRight" hidden></div>
     <div class="hspace"></div>
     <button id="songsBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Songs to play along with (J)">Songs <kbd>J</kbd></button>
     <button id="helpBtn" aria-haspopup="dialog" aria-controls="help">? Shortcuts</button>
