@@ -598,6 +598,14 @@
       <div class="seg" id="secretSeg" role="group" aria-label="Secret chords"><button data-sc="on">On</button><button data-sc="off">Off</button></div>
     </div>
     <div class="row">
+      <span class="lab">Output · Sampling is clean, for recording</span>
+      <div class="seg" id="outSeg" role="group" aria-label="Output"><button data-out="normal">Normal</button><button data-out="sampling">Sampling</button></div>
+    </div>
+    <div class="row">
+      <span class="lab">Reverb · the built-in room</span>
+      <div class="seg" id="verbSeg" role="group" aria-label="Reverb"><button data-rv="on">On</button><button data-rv="off">Off</button></div>
+    </div>
+    <div class="row">
       <span class="lab">Accent colour</span>
       <div class="swatches" id="swatches" role="group" aria-label="Accent presets"></div>
       <div class="pick">
@@ -871,16 +879,31 @@
   }
 
   /* ---------- Audio setup ---------- */
-  let ctx = null, master = null, noiseBuffer = null;
+  let ctx = null, master = null, drumIn = null, noiseBuffer = null;
+  let outMode = 'normal', reverbOn = true; // set from Settings
+  const out = {};                        // the switchable parts of the output stage
 
   function ensureAudio() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Instruments and drums have separate buses: drums join after the instruments' limiter,
+    // so a drum hit never turns the chords down.
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
     master = ctx.createGain();
     master.gain.value = 0.6;
-    // Synthetic room, always on: smoothed noise makes it dark, a short gap before it starts keeps notes clear.
+    const inst = ctx.createGain();
+    master.connect(comp); comp.connect(inst);
+    // Drums: their own glue, then a fast limiter that trims hit peaks while keeping their weight.
+    drumIn = ctx.createGain();
+    drumIn.gain.value = 0.6;
+    const dcomp = ctx.createDynamicsCompressor();
+    dcomp.threshold.value = -18; dcomp.ratio.value = 4; dcomp.attack.value = 0.003; dcomp.release.value = 0.15;
+    const dlim = ctx.createDynamicsCompressor();
+    dlim.threshold.value = DRUM_LIM; dlim.knee.value = 0; dlim.ratio.value = 20; dlim.attack.value = 0.001; dlim.release.value = 0.06;
+    const drums = ctx.createGain();
+    drumIn.connect(dcomp); dcomp.connect(dlim); dlim.connect(drums);
+    // Synthetic room (Settings can turn it off): smoothed noise makes it dark, a short gap before it starts keeps notes clear.
     const len = Math.floor(ctx.sampleRate * 2.4);
     const gap = Math.floor(ctx.sampleRate * 0.01);
     const ir = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -894,19 +917,60 @@
     }
     const verb = ctx.createConvolver(); verb.buffer = ir;
     const wet = ctx.createGain(); wet.gain.value = 0.34;
-    master.connect(comp);
-    master.connect(verb); verb.connect(wet); wet.connect(comp);
-    // Output stage: bring the level up to that of a finished song, a limiter holds the peaks,
+    out.reverb = ctx.createGain(); out.reverb.gain.value = reverbOn ? 1 : 0;
+    master.connect(verb); drumIn.connect(verb);
+    verb.connect(wet); wet.connect(out.reverb); out.reverb.connect(inst);
+    const final = ctx.createGain();
+    // Normal output: brings the level up to that of a finished song, a limiter holds the peaks,
     // and a soft ceiling makes sure nothing ever passes full scale.
     const boost = ctx.createGain(); boost.gain.value = OUT_BOOST;
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
-    const pre = ctx.createGain(); pre.gain.value = 0.5;
+    const pre = ctx.createGain(); pre.gain.value = NORMAL_PRE;
+    const dNormal = ctx.createGain(); dNormal.gain.value = DRUM_NORMAL;
+    // Drums join here, at half scale (the ceiling doubles). A last fast limiter only catches the
+    // moments a drum hit lands on a chord peak; its trim cancels the limiter's own make-up gain.
+    const glue = ctx.createDynamicsCompressor();
+    glue.threshold.value = -8; glue.knee.value = 2; glue.ratio.value = 20; glue.attack.value = 0.001; glue.release.value = 0.05;
+    const glueTrim = ctx.createGain(); glueTrim.gain.value = GLUE_TRIM;
     const ceil = ctx.createWaveShaper(); ceil.curve = ceilingCurve(); ceil.oversample = '4x';
-    comp.connect(boost); boost.connect(lim); lim.connect(pre); pre.connect(ceil); ceil.connect(ctx.destination);
+    out.normal = ctx.createGain(); out.normal.gain.value = outMode === 'normal' ? 1 : 0;
+    inst.connect(boost); boost.connect(lim); lim.connect(pre); pre.connect(glue);
+    drums.connect(dNormal); dNormal.connect(glue);
+    glue.connect(glueTrim); glueTrim.connect(ceil); ceil.connect(out.normal); out.normal.connect(final);
+    // Sampling output: clean, with natural dynamics and headroom. Only a safety limiter just under
+    // full scale, which normal playing doesn't reach, keeps a recording from clipping.
+    const sMix = ctx.createGain(); sMix.gain.value = SAMPLE_GAIN;
+    const dSample = ctx.createGain(); dSample.gain.value = DRUM_SAMPLE;
+    const safe = ctx.createDynamicsCompressor();
+    safe.threshold.value = -1; safe.knee.value = 0; safe.ratio.value = 20; safe.attack.value = 0.001; safe.release.value = 0.1;
+    out.sampling = ctx.createGain(); out.sampling.gain.value = outMode === 'sampling' ? SAFE_TRIM : 0;
+    inst.connect(sMix); drums.connect(dSample); dSample.connect(sMix);
+    sMix.connect(safe); safe.connect(out.sampling); out.sampling.connect(final);
+    final.connect(ctx.destination);
+  }
+
+  // Output mode and reverb switch with a short fade, so changing them while playing doesn't click.
+  function setOutput(mode) {
+    outMode = mode;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    out.normal.gain.setTargetAtTime(mode === 'normal' ? 1 : 0, t, 0.03);
+    out.sampling.gain.setTargetAtTime(mode === 'sampling' ? SAFE_TRIM : 0, t, 0.03);
+  }
+  function setReverb(on) {
+    reverbOn = on;
+    if (ctx) out.reverb.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.03);
   }
 
   const OUT_BOOST = 2.0;
+  const DRUM_LIM = -12;    // drum peak limiter threshold
+  const NORMAL_PRE = 0.5; // instruments' level in Normal
+  const GLUE_TRIM = 0.591;  // cancels the last limiter's make-up gain
+  const DRUM_NORMAL = 0.625; // drum level in Normal, added after the instruments' limiter
+  const DRUM_SAMPLE = 0.46; // drum level against the instruments in Sampling
+  const SAMPLE_GAIN = 0.8; // Sampling level: a single chord peaks well below full scale
+  const SAFE_TRIM = 0.936; // cancels the safety limiter's own make-up gain
   // Straight line up to 0.85, then bends smoothly so the output tops out at 0.98.
   // Input to this curve is halved first, so it covers twice full scale.
   function ceilingCurve() {
@@ -1389,7 +1453,7 @@
 
   /* ---------- Transport: looper and beat ---------- */
   // Time is counted in beats so the tempo can change while playing.
-  const tp = { playing: false, anchorTime: 0, anchorBeat: 0, schedBeat: 0, timer: null, bus: null };
+  const tp = { playing: false, anchorTime: 0, anchorBeat: 0, schedBeat: 0, timer: null, bus: null, dbus: null };
   const loopBeats = () => state.bars * 4;
   const beatAt = (t) => tp.anchorBeat + (t - tp.anchorTime) * state.bpm / 60;
   const timeAt = (b) => tp.anchorTime + (b - tp.anchorBeat) * 60 / state.bpm;
@@ -1400,6 +1464,8 @@
     ensureAudio();
     tp.bus = ctx.createGain();
     tp.bus.connect(master);
+    tp.dbus = ctx.createGain(); // drums and clicks
+    tp.dbus.connect(drumIn);
     tp.anchorTime = at || ctx.currentTime + 0.06;
     tp.anchorBeat = 0;
     tp.schedBeat = 0;
@@ -1415,10 +1481,11 @@
     state.recording = false;
     clearInterval(tp.timer);
     // Everything the looper scheduled goes through one bus, so fading it silences it all.
-    const bus = tp.bus;
+    const bus = tp.bus, dbus = tp.dbus;
     bus.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
-    setTimeout(() => bus.disconnect(), 400);
-    tp.bus = null;
+    dbus.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+    setTimeout(() => { bus.disconnect(); dbus.disconnect(); }, 400);
+    tp.bus = null; tp.dbus = null;
     clearGuide();
     render();
   }
@@ -1429,7 +1496,7 @@
   function startCountIn(rec) {
     ensureAudio();
     const spb = 60 / state.bpm, t0 = ctx.currentTime + 0.06, start = t0 + 4 * spb;
-    const bus = ctx.createGain(); bus.connect(master);
+    const bus = ctx.createGain(); bus.connect(drumIn);
     for (let i = 0; i < 4; i++) click(t0 + i * spb, i === 0, bus);
     const at = (t, f) => setTimeout(f, Math.max(0, (t - ctx.currentTime) * 1000));
     ci = { rec, count: 0, bus, timers: [] };
@@ -1505,8 +1572,8 @@
     for (let s = Math.ceil(from * 4); s / 4 < to; s++) {
       const t = timeAt(s / 4);
       const step = s % 16;
-      if (state.beatOn) state.grid.forEach((row, d) => { if (row[step]) drum(d, t, state.kit, tp.bus); });
-      if (state.click && s % 4 === 0) click(t, s % 16 === 0, tp.bus);
+      if (state.beatOn) state.grid.forEach((row, d) => { if (row[step]) drum(d, t, state.kit, tp.dbus); });
+      if (state.click && s % 4 === 0) click(t, s % 16 === 0, tp.dbus);
     }
 
     state.tracks.forEach((track, ti) => {
@@ -1516,7 +1583,7 @@
         for (let b = Math.ceil((from - n.start) / L) * L + n.start; b < to; b += L) {
           if (b < from) continue;
           const t = timeAt(b);
-          if (n.kind === 'drum') drum(n.drum, t, n.kit, tp.bus);
+          if (n.kind === 'drum') drum(n.drum, t, n.kit, tp.dbus);
           else { playChord(n.chord, n.sound, n.mode, t, n.dur * 60 / state.bpm, tp.bus); if (n.deg !== undefined) guideNote(n, t, n.dur * 60 / state.bpm); }
           flashTrack(ti, t);
         }
@@ -1540,7 +1607,7 @@
     const now = ctx.currentTime + 0.005;
     const mode = MODES[state.mode];
     if (mode === 'Drums') {
-      drum(deg, now, state.kit, master);
+      drum(deg, now, state.kit, drumIn);
       const rb = isRecording() ? recBeat(beatAt(now)) : null;
       if (rb !== null) recordNote({ kind: 'drum', drum: deg, kit: state.kit, start: wrap(rb, loopBeats()), dur: 0 });
       held.set(deg, { drum: deg });
@@ -1782,7 +1849,7 @@
       c.addEventListener('click', () => {
         state.grid[d][s] = !state.grid[d][s];
         state.pattern = 'Custom';
-        if (state.grid[d][s]) { ensureAudio(); drum(d, ctx.currentTime + 0.005, state.kit, master); }
+        if (state.grid[d][s]) { ensureAudio(); drum(d, ctx.currentTime + 0.005, state.kit, drumIn); }
         render();
       });
       el.grid.appendChild(c);
@@ -2205,7 +2272,7 @@
     ['Loop', [['Space', 'Play, stop (cancels a count-in)'], ['R', 'Record (counts in one bar, see Settings); again to cancel'], ['L', 'Loop length 1, 2, 4 bars'], ['M', 'Metronome click'], ['⇧ 1 – 6', 'Choose loop track'], ['U', 'Mute track'], ['⇧ ⌫', 'Clear track']]],
     ['Beat', [['K', 'Beat on, off'], ['B', 'Pick pattern'], ['N', 'Pick kit'], ['H', 'Go to the step grid'], ['Arrows', 'Move in the grid'], ['Enter', 'Turn a step on or off'], ['Esc', 'Leave the grid']]],
     ['Lists', [['Type', 'Filter the list'], ['↑ ↓', 'Move'], ['Enter', 'Pick'], ['Esc', 'Close']]],
-    ['App', [['J', 'Songs to play along with'], ['Tab', 'Move between controls'], ['P', 'Settings'], ['?', 'This sheet']]]
+    ['App', [['J', 'Songs to play along with'], ['Tab', 'Move between controls'], ['P', 'Settings: theme, output for recording, reverb'], ['?', 'This sheet']]]
   ];
   const helpEl = $('help');
   $('helpGroups').innerHTML = SHORTCUTS.map(([g, rows]) => '<div class="hgroup"><span class="lab">' + g + '</span>' +
@@ -2287,7 +2354,7 @@
   window.addEventListener('blur', () => { releaseAll(); [...padHolds.keys()].forEach(padUp); });
 
 
-  /* ---------- Settings: theme and accent colour, remembered in this browser ---------- */
+  /* ---------- Settings: theme, accent colour, output and reverb, remembered in this browser ---------- */
   const DEFAULT_ACCENT = '#2340ff';
   const PRESETS = [['Electric blue', '#2340ff'], ['Orange', '#ff4f12'], ['Red', '#e5302a'], ['Green', '#14a352'], ['Yellow', '#ffd21f'], ['Violet', '#7b3cff']];
   const store = {
@@ -2340,6 +2407,19 @@
     applyParts();
   }
   secretSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applySecret(b.dataset.sc); });
+  const outSeg = $('outSeg'), verbSeg = $('verbSeg');
+  function applyOutput(v) {
+    setOutput(v);
+    [...outSeg.children].forEach((b) => { b.classList.toggle('on', b.dataset.out === v); b.setAttribute('aria-pressed', b.dataset.out === v); });
+    store.set('output', v);
+  }
+  function applyReverb(v) {
+    setReverb(v === 'on');
+    [...verbSeg.children].forEach((b) => { b.classList.toggle('on', b.dataset.rv === v); b.setAttribute('aria-pressed', b.dataset.rv === v); });
+    store.set('reverb', v);
+  }
+  outSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyOutput(b.dataset.out); });
+  verbSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyReverb(b.dataset.rv); });
   setEl.btn.addEventListener('click', () => openSettings(setEl.panel.hidden));
   setEl.theme.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyTheme(b.dataset.t); });
   setEl.sw.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyAccent(b.dataset.c); });
@@ -2354,6 +2434,8 @@
   applyTheme(['dark', 'hardware'].includes(store.get('theme')) ? store.get('theme') : 'light');
   applyCountIn(['off', 'rec', 'all'].includes(store.get('countin')) ? store.get('countin') : 'rec');
   applySecret(store.get('secret') === 'off' ? 'off' : 'on');
+  applyOutput(store.get('output') === 'sampling' ? 'sampling' : 'normal');
+  applyReverb(store.get('reverb') === 'off' ? 'off' : 'on');
   applyAccent(/^#[0-9a-f]{6}$/i.test(store.get('accent') || '') ? store.get('accent') : DEFAULT_ACCENT);
 
   render();
